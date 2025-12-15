@@ -1,0 +1,159 @@
+# ========================================
+# Python
+# ========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+venv/
+ENV/
+env/
+.venv
+
+# ========================================
+# Project specific
+# ========================================
+# Environment variables (keep .env.example)
+.env
+
+# Data directories
+data/raw/
+data/images/
+data/synthetic/
+
+# Model checkpoints
+models/*.pt
+models/*.pth
+models/*.ckpt
+
+# Output directories
+outputs/
+results/
+logs/
+
+# ========================================
+# Jupyter Notebook
+# ========================================
+.ipynb_checkpoints
+*.ipynb
+
+# ========================================
+# IDEs
+# ========================================
+# VSCode
+.vscode/
+*.code-workspace
+
+# PyCharm
+.idea/
+*.iml
+*.iws
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim
+*.swp
+*.swo
+*~
+
+# Emacs
+*~
+\#*\#
+.\#*
+
+# ========================================
+# OS specific
+# ========================================
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+*~
+
+# ========================================
+# Docker/Podman
+# ========================================
+*.log
+docker-compose.override.yml
+
+# ========================================
+# ML/AI specific
+# ========================================
+# Weights and checkpoints
+*.h5
+*.hdf5
+*.pkl
+*.pickle
+wandb/
+mlruns/
+
+# Tensorboard
+runs/
+events.out.tfevents.*
+
+# ========================================
+# Temporary files
+# ========================================
+*.tmp
+*.temp
+*.bak
+*.cache
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.hypothesis/
+
+# ========================================
+# Documentation
+# ========================================
+docs/_build/
+site/
+
+# ========================================
+# Compressed files (unless needed)
+# ========================================
+*.zip
+*.tar.gz
+*.tgz
+*.rar
+*.7z
+
+# ========================================
+# Keep these files
+# ========================================
+!.env.example
+!.gitignore
+!README.md
