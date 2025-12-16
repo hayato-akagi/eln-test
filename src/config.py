@@ -20,6 +20,10 @@ class Config:
     K = int(os.getenv('K', '8'))
     HEATMAP_SIZE = int(os.getenv('HEATMAP_SIZE', '128'))
     
+    # DINO Settings
+    DINO_MODEL = os.getenv('DINO_MODEL', 'dinov2_vits14')
+    DINO_PRETRAINED = os.getenv('DINO_PRETRAINED', 'true').lower() == 'true'
+    
     # Training
     NUM_TRAIN_IMAGES = int(os.getenv('NUM_TRAIN_IMAGES', '500'))
     EPOCHS = int(os.getenv('EPOCHS', '100'))
@@ -27,7 +31,7 @@ class Config:
     LEARNING_RATE = float(os.getenv('LEARNING_RATE', '0.001'))
     
     # Loss mode
-    LOSS_MODE = os.getenv('LOSS_MODE', 'full')  # eq_only | eq_center | full
+    LOSS_MODE = os.getenv('LOSS_MODE', 'full')
     
     # Loss coefficients
     LAMBDA_EQ = float(os.getenv('LAMBDA_EQ', '1.0'))
@@ -69,10 +73,10 @@ class Config:
         
         # Auto-adjust settings for CPU
         if device.type == 'cpu':
-            cls.USE_AMP = False  # AMP only works on GPU
+            cls.USE_AMP = False
             cls.USE_MULTI_GPU = False
             if cls.NUM_WORKERS > 0:
-                cls.NUM_WORKERS = 0  # Avoid multiprocessing overhead on CPU
+                cls.NUM_WORKERS = 0
         
         return device
     
@@ -107,6 +111,10 @@ class Config:
         (cls.OUTPUT_DIR / 'method2' / 'heatmaps').mkdir(parents=True, exist_ok=True)
         (cls.OUTPUT_DIR / 'method2' / 'aggregated').mkdir(parents=True, exist_ok=True)
         (cls.OUTPUT_DIR / 'method2' / 'landmarks').mkdir(parents=True, exist_ok=True)
+        (cls.OUTPUT_DIR / 'dino_method1').mkdir(exist_ok=True)
+        (cls.OUTPUT_DIR / 'dino_method2' / 'heatmaps').mkdir(parents=True, exist_ok=True)
+        (cls.OUTPUT_DIR / 'dino_method2' / 'aggregated').mkdir(parents=True, exist_ok=True)
+        (cls.OUTPUT_DIR / 'dino_method2' / 'landmarks').mkdir(parents=True, exist_ok=True)
     
     @classmethod
     def print_config(cls):
@@ -120,6 +128,7 @@ class Config:
         print(f"Image size: {cls.RESIZE_TO}x{cls.RESIZE_TO}")
         print(f"K landmarks: {cls.K}")
         print(f"Heatmap size: {cls.HEATMAP_SIZE}x{cls.HEATMAP_SIZE}")
+        print(f"DINO Model: {cls.DINO_MODEL}")
         print(f"Loss mode: {cls.LOSS_MODE}")
         print(f"Epochs: {cls.EPOCHS}")
         print(f"Batch size: {cls.BATCH_SIZE}")

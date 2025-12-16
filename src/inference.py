@@ -11,7 +11,7 @@ from tqdm import tqdm
 sys.path.append(str(Path(__file__).parent))
 from config import Config
 from model import ELN
-from visualize import draw_landmarks, overlay_heatmap, aggregate_heatmaps, tensor_to_numpy
+from visualize import draw_landmarks, overlay_heatmap, aggregate_heatmaps, tensor_to_numpy, visualize_heatmap_grid
 
 
 def load_model(checkpoint_path, device):
@@ -29,9 +29,6 @@ def load_model(checkpoint_path, device):
 def method1_direct_inference(model, device, output_dir):
     """
     Method 1: Direct inference on full images.
-    
-    Input: Full grayscale image
-    Output: Image with landmark markers
     """
     print("\n" + "=" * 60)
     print("Method 1: Direct Inference")
@@ -44,6 +41,8 @@ def method1_direct_inference(model, device, output_dir):
     image_paths = sorted(list(Config.DATA_DIR.glob('*.png'))[:Config.NUM_INFERENCE_SAMPLES])
     
     for img_path in tqdm(image_paths, desc="Processing images"):
+        print(f"\n--- Processing: {img_path.name} ---")
+        
         # Load image
         img = Image.open(img_path).convert('L')
         img_np = np.array(img)
@@ -62,6 +61,7 @@ def method1_direct_inference(model, device, output_dir):
         
         # Convert to numpy
         landmarks_np = tensor_to_numpy(landmarks[0])  # (K, 2)
+        heatmaps_np = tensor_to_numpy(heatmaps[0])  # (K, H, W)
         
         # Scale landmarks to image size
         scale_x = Config.RESIZE_TO / Config.HEATMAP_SIZE
@@ -69,20 +69,25 @@ def method1_direct_inference(model, device, output_dir):
         landmarks_np[:, 0] *= scale_x
         landmarks_np[:, 1] *= scale_y
         
-        # Draw landmarks
+        # Visualize heatmaps grid
+        heatmap_grid_path = output_dir / f"{img_path.stem}_heatmap_grid.png"
+        visualize_heatmap_grid(heatmaps_np, heatmap_grid_path)
+        
+        # Draw landmarks with numbers
         img_vis = draw_landmarks(
             img_resized,
             landmarks_np,
             radius=Config.MARK_RADIUS,
-            thickness=Config.MARK_THICKNESS
+            thickness=Config.MARK_THICKNESS,
+            show_numbers=True,
+            show_connections=True
         )
         
         # Save
         output_path = output_dir / f"{img_path.stem}_landmarks.png"
         cv2.imwrite(str(output_path), img_vis)
     
-    print(f"✓ Saved {len(image_paths)} images to {output_dir}")
-
+    print(f"\n✓ Saved {len(image_paths)} images to {output_dir}")
 
 def method2_sliding_window_inference(model, device, output_dir):
     """

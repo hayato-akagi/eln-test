@@ -1,11 +1,16 @@
-"""Loss functions for ELN training."""
+"""Loss functions for ELN (Equivariant Landmark Networks) training."""
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
 
 class EquivarianceLoss(nn.Module):
-    """Equivariance loss for heatmaps."""
+    """
+    Equivariance loss for landmark heatmaps.
+    
+    Ensures that heatmaps transform equivariantly under image transformations.
+    Core principle of Equivariant Landmark Networks.
+    """
     
     def forward(self, heatmaps_orig, heatmaps_transformed, transformation_matrix):
         """
@@ -22,13 +27,19 @@ class EquivarianceLoss(nn.Module):
         heatmaps_orig_warped = F.grid_sample(heatmaps_orig, grid, align_corners=True)
         
         # MSE between warped original and transformed
+        # This enforces: f(T(I)) ≈ T(f(I))
         loss = F.mse_loss(heatmaps_orig_warped, heatmaps_transformed)
         
         return loss
 
 
 class CenterEquivarianceLoss(nn.Module):
-    """Equivariance loss for centroid."""
+    """
+    Center equivariance loss for centroid stability.
+    
+    Extension to ensure that the centroid (average of landmarks) 
+    is also equivariant under transformations.
+    """
     
     def __init__(self, model):
         super().__init__()
@@ -44,13 +55,13 @@ class CenterEquivarianceLoss(nn.Module):
         Returns:
             loss: Scalar loss value
         """
-        # Get centroids
+        # Get centroids from heatmaps
         centroid_orig = self.model.get_centroid(heatmaps_orig)  # (B, 2)
         centroid_transformed = self.model.get_centroid(heatmaps_transformed)  # (B, 2)
         
         # Transform original centroid
-        # Add homogeneous coordinate
-        centroid_orig_h = torch.cat([centroid_orig, torch.ones_like(centroid_orig[:, :1])], dim=1)  # (B, 3)
+        # Add homogeneous coordinate: (B, 2) -> (B, 3)
+        centroid_orig_h = torch.cat([centroid_orig, torch.ones_like(centroid_orig[:, :1])], dim=1)
         
         # Apply transformation: (B, 2, 3) x (B, 3, 1) -> (B, 2, 1)
         centroid_orig_transformed = torch.bmm(
@@ -65,7 +76,12 @@ class CenterEquivarianceLoss(nn.Module):
 
 
 class SparsityLoss(nn.Module):
-    """Sparsity loss to encourage peaked heatmaps."""
+    """
+    Sparsity loss to encourage peaked heatmaps.
+    
+    Encourages each landmark heatmap to be concentrated 
+    at a single location rather than spread out.
+    """
     
     def forward(self, heatmaps):
         """
@@ -76,14 +92,20 @@ class SparsityLoss(nn.Module):
             loss: Scalar loss value
         """
         # Negative entropy encourages peakedness
-        # Higher values = more peaked
-        loss = -(heatmaps * torch.log(heatmaps + 1e-8)).sum() / heatmaps.numel()
+        # Lower entropy = more concentrated heatmap
+        epsilon = 1e-8
+        loss = -(heatmaps * torch.log(heatmaps + epsilon)).sum() / heatmaps.numel()
         
-        return -loss  # Minimize negative entropy = maximize entropy reduction
+        return -loss  # Minimize negative entropy
 
 
 class DiversityLoss(nn.Module):
-    """Diversity loss to prevent heatmaps from collapsing to same location."""
+    """
+    Diversity loss to prevent landmark collapse.
+    
+    Ensures that different landmark heatmaps detect 
+    different spatial locations (no duplicate landmarks).
+    """
     
     def forward(self, heatmaps):
         """
@@ -116,7 +138,15 @@ class DiversityLoss(nn.Module):
 
 
 class ELNLoss(nn.Module):
-    """Combined loss for ELN training."""
+    """
+    Combined loss for ELN (Equivariant Landmark Networks) training.
+    
+    Combines multiple loss terms:
+    - Equivariance: Core ELN principle
+    - Center Equivariance: Extension for centroid stability
+    - Sparsity: Concentrated heatmaps
+    - Diversity: Non-overlapping landmarks
+    """
     
     def __init__(self, model, mode='full', lambda_eq=1.0, lambda_center=2.0, 
                  lambda_agg=1.5, lambda_sparse=0.1, lambda_div=0.1):
@@ -154,12 +184,12 @@ class ELNLoss(nn.Module):
         """
         loss_dict = {}
         
-        # Equivariance loss (always included)
+        # Equivariance loss (always included - core of ELN)
         l_eq = self.eq_loss(heatmaps_orig, heatmaps_transformed, transformation_matrix)
         loss_dict['eq'] = l_eq.item()
         total_loss = self.lambda_eq * l_eq
         
-        # Center equivariance loss
+        # Center equivariance loss (extension)
         if self.mode in ['eq_center', 'full']:
             l_center = self.center_loss(heatmaps_orig, heatmaps_transformed, transformation_matrix)
             loss_dict['center'] = l_center.item()

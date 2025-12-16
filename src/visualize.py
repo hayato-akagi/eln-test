@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 from matplotlib import cm
 
 
-def draw_landmarks(image, landmarks, radius=5, thickness=2):
+def draw_landmarks(image, landmarks, radius=5, thickness=2, show_numbers=True, show_connections=False):
     """
     Draw landmarks on image with different colors for each landmark.
     
@@ -15,6 +15,8 @@ def draw_landmarks(image, landmarks, radius=5, thickness=2):
         landmarks: (K, 2) numpy array of (x, y) coordinates
         radius: Circle radius
         thickness: Circle thickness
+        show_numbers: Whether to show landmark numbers
+        show_connections: Whether to draw lines between landmarks
     
     Returns:
         image_vis: (H, W, 3) BGR image with landmarks
@@ -25,15 +27,64 @@ def draw_landmarks(image, landmarks, radius=5, thickness=2):
     else:
         image_bgr = cv2.cvtColor(image.squeeze(), cv2.COLOR_GRAY2BGR)
     
-    # Define colors for K landmarks (using colormap)
     K = len(landmarks)
+    
+    # Define colors for K landmarks (using colormap)
     colors = cm.get_cmap('rainbow')(np.linspace(0, 1, K))
-    colors = (colors[:, :3] * 255).astype(np.uint8)  # Convert to BGR
+    colors = (colors[:, :3] * 255).astype(np.uint8)  # RGB
+    
+    # Print landmark coordinates for debugging
+    print(f"\nLandmark coordinates (K={K}):")
+    for i, (x, y) in enumerate(landmarks):
+        print(f"  Landmark {i}: ({x:.2f}, {y:.2f})")
+    
+    # Check if all landmarks are at the same position
+    unique_positions = np.unique(landmarks.round(), axis=0)
+    if len(unique_positions) < K:
+        print(f"⚠ Warning: Only {len(unique_positions)} unique positions out of {K} landmarks!")
+        print("  This suggests landmarks are collapsing to the same location.")
+    
+    # Draw connections between landmarks (optional)
+    if show_connections and K > 1:
+        for i in range(K - 1):
+            pt1 = (int(landmarks[i, 0]), int(landmarks[i, 1]))
+            pt2 = (int(landmarks[i + 1, 0]), int(landmarks[i + 1, 1]))
+            color = tuple(colors[i][::-1].tolist())  # RGB to BGR
+            cv2.line(image_bgr, pt1, pt2, color, 1)
     
     # Draw each landmark
     for i, (x, y) in enumerate(landmarks):
         color = tuple(colors[i][::-1].tolist())  # RGB to BGR
-        cv2.circle(image_bgr, (int(x), int(y)), radius, color, thickness)
+        center = (int(x), int(y))
+        
+        # Draw outer circle (white border for visibility)
+        cv2.circle(image_bgr, center, radius + 2, (255, 255, 255), 2)
+        
+        # Draw inner circle (colored)
+        cv2.circle(image_bgr, center, radius, color, thickness)
+        
+        # Draw landmark number
+        if show_numbers:
+            font = cv2.FONT_HERSHEY_SIMPLEX
+            font_scale = 0.5
+            text_thickness = 1
+            text = str(i)
+            
+            # Get text size for background
+            (text_w, text_h), _ = cv2.getTextSize(text, font, font_scale, text_thickness)
+            
+            # Draw background rectangle
+            text_pos = (int(x) + radius + 5, int(y) + 5)
+            cv2.rectangle(
+                image_bgr,
+                (text_pos[0] - 2, text_pos[1] - text_h - 2),
+                (text_pos[0] + text_w + 2, text_pos[1] + 2),
+                (0, 0, 0),
+                -1
+            )
+            
+            # Draw text
+            cv2.putText(image_bgr, text, text_pos, font, font_scale, color, text_thickness)
     
     return image_bgr
 
@@ -108,7 +159,6 @@ def aggregate_heatmaps(heatmaps_list, positions_list, output_size):
         _, H_patch, W_patch = heatmaps.shape
         
         # Scale heatmap to original patch size in output
-        # (Assuming heatmaps are from cropped patches)
         bottom = min(top + H_patch, H_out)
         right = min(left + W_patch, W_out)
         
@@ -134,3 +184,36 @@ def tensor_to_numpy(tensor):
     if isinstance(tensor, torch.Tensor):
         return tensor.detach().cpu().numpy()
     return tensor
+
+
+def visualize_heatmap_grid(heatmaps, save_path):
+    """
+    Visualize all K heatmaps in a grid.
+    
+    Args:
+        heatmaps: (K, H, W) numpy array
+        save_path: Path to save visualization
+    """
+    K = heatmaps.shape[0]
+    
+    # Create grid
+    cols = 4
+    rows = (K + cols - 1) // cols
+    
+    fig, axes = plt.subplots(rows, cols, figsize=(12, 3 * rows))
+    axes = axes.flatten() if K > 1 else [axes]
+    
+    for k in range(K):
+        axes[k].imshow(heatmaps[k], cmap='jet')
+        axes[k].set_title(f'Landmark {k}')
+        axes[k].axis('off')
+    
+    # Hide empty subplots
+    for k in range(K, len(axes)):
+        axes[k].axis('off')
+    
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=150, bbox_inches='tight')
+    plt.close()
+    
+    print(f"✓ Saved heatmap grid to {save_path}")

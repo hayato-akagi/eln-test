@@ -1,4 +1,4 @@
-"""ELN (Efficient Localization Network) model definition."""
+"""ELN (Equivariant Landmark Networks) model definition."""
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -18,7 +18,13 @@ class ConvBlock(nn.Module):
 
 
 class ELN(nn.Module):
-    """Efficient Localization Network for landmark detection."""
+    """
+    Equivariant Landmark Networks (ELN) for unsupervised landmark detection.
+    
+    Reference:
+        Thewlis et al. "Unsupervised Learning of Landmarks by Descriptor Vector Exchange"
+        ICCV 2019
+    """
     
     def __init__(self, k_landmarks=8, heatmap_size=128):
         super().__init__()
@@ -37,7 +43,7 @@ class ELN(nn.Module):
         self.dec2 = ConvBlock(64 + 64, 32)
         self.dec1 = ConvBlock(32 + 32, 32)
         
-        # Output heatmaps
+        # Output heatmaps (K landmark heatmaps)
         self.output = nn.Conv2d(32, k_landmarks, kernel_size=1)
         
         # Pooling
@@ -45,13 +51,15 @@ class ELN(nn.Module):
     
     def forward(self, x):
         """
+        Forward pass to generate landmark heatmaps.
+        
         Args:
             x: (B, 1, H, W) - Input grayscale image
         
         Returns:
-            heatmaps: (B, K, H_out, W_out) - K heatmaps
+            heatmaps: (B, K, H_out, W_out) - K landmark heatmaps
         """
-        # Encoder
+        # Encoder with skip connections
         e1 = self.enc1(x)           # (B, 32, H, W)
         e2 = self.enc2(self.pool(e1))    # (B, 64, H/2, W/2)
         e3 = self.enc3(self.pool(e2))    # (B, 128, H/4, W/4)
@@ -70,7 +78,7 @@ class ELN(nn.Module):
         d2_up = F.interpolate(d2, size=e1.shape[2:], mode='bilinear', align_corners=True)
         d1 = self.dec1(torch.cat([d2_up, e1], dim=1))  # (B, 32, H, W)
         
-        # Output heatmaps
+        # Output landmark heatmaps
         heatmaps = self.output(d1)       # (B, K, H, W)
         
         # Resize to target heatmap size
@@ -121,7 +129,7 @@ class ELN(nn.Module):
     
     def get_centroid(self, heatmaps):
         """
-        Compute centroid from heatmaps.
+        Compute centroid from landmark heatmaps.
         
         Args:
             heatmaps: (B, K, H, W)
